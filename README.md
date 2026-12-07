@@ -43,6 +43,11 @@ The repository supports end-to-end experimentation across four connected basin n
 - 🎲 **Uncertainty estimation** through 50 Monte Carlo dropout passes
 - 📈 **Calibration evaluation** with Brier score, Expected Calibration Error, and ROC-AUC
 - 🎛️ **Interactive scenarios** for rainfall and canal-irrigation sensitivity analysis
+- 🧭 **One-click scenario presets** for monsoon surges, dry conditions, and canal releases
+- ⚖️ **Observed-weather baseline comparison** with node-level percentage-point changes
+- 📉 **Uncertainty-aware charts** with 95% intervals, ordered basin nodes, and concise risk KPIs
+- ⬇️ **One-click exports** for scenario CSVs and model evaluation metrics
+- 🧪 **Tabbed model-quality view** with calibration scores, proxy thresholds, and data coverage
 - ⏱️ **Chronological evaluation** using the final 20% of the dataset as a temporal holdout
 - 🔬 **Transparent proxy-target definitions** rather than unverifiable binary event claims
 
@@ -162,7 +167,11 @@ Training writes:
 streamlit run app.py
 ```
 
-Open the local URL displayed by Streamlit and adjust rainfall and canal-irrigation scenarios.
+Open the local URL displayed by Streamlit. The dashboard offers quick scenario presets
+and adjustable rainfall/irrigation controls. Enable baseline comparison to see the
+selected scenario alongside the latest observed-weather input (with no added irrigation).
+Risk tables and charts use the fixed upstream-to-downstream node order, and CSV/JSON
+downloads are available from the dashboard.
 
 ## 🧪 Proxy-Target Definitions
 
@@ -223,7 +232,8 @@ It is **not** intended for emergency response, dam operation, irrigation dispatc
 - [ ] Compare against persistence, Random Forest, and probabilistic baselines
 - [ ] Extend to additional Indus Basin subregions
 - [ ] Integrate uncertainty calibration methods
-- [ ] Add exportable reports and reproducible experiments
+- [x] Add CSV scenario and JSON model-metrics downloads
+- [ ] Add exportable research reports and reproducible experiments
 - [ ] Publish a peer-reviewed methodology and results
 
 ## 🤝 Contributing
@@ -239,7 +249,7 @@ For scientific changes, reproducible experiments and clear proxy/observed-target
 
 ## 📚 Data Attribution
 
-Data retrieval is implemented through the [Open-Meteo Archive API](https://open-meteo.com/en/docs/historical-weather-api). The dataset is fetched on demand and may not be committed to every checkout.
+Data retrieval is implemented through the [Open-Meteo Archive API](https://open-meteo.com/en/docs/historical-weather-api). This repository includes the downloaded CSV; run the downloader to refresh it.
 
 When redistributing data, please review and comply with [Open-Meteo terms and attribution requirements](https://open-meteo.com/en/terms).
 
