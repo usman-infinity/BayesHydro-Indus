@@ -1,0 +1,57 @@
+{
+  "split": {
+    "method": "chronological 80/20; train targets finish before test target horizon",
+    "train_samples": 1733,
+    "test_samples": 433,
+    "test_target_start": "2024-10-19"
+  },
+  "window_days": 14,
+  "forecast_horizon_days": 7,
+  "node_order": [
+    "Okara_Upstream",
+    "Sahiwal_Central",
+    "Pakpattan_Sutlej",
+    "Vehari_Downstream"
+  ],
+  "target_definition": "Weather/soil-moisture proxy labels, not observed events. Flood/waterlogging: future 7-day precipitation >= node-specific training q90 AND 7-day mean 0-7 cm moisture >= q75. Salinity: future 7-day mean 7-28 cm moisture <= node-specific training q25 AND 7-day mean ET0 >= q75.",
+  "thresholds_by_node": {
+    "Okara_Upstream": {
+      "future_7d_precipitation_q90_mm": 22.68000030517578,
+      "future_7d_shallow_moisture_q75": 0.23790477216243744,
+      "future_7d_deep_moisture_q25": 0.16777975857257843,
+      "future_7d_et0_q75_mm": 5.809999942779541
+    },
+    "Sahiwal_Central": {
+      "future_7d_precipitation_q90_mm": 21.779998779296875,
+      "future_7d_shallow_moisture_q75": 0.2365119308233261,
+      "future_7d_deep_moisture_q25": 0.1741369068622589,
+      "future_7d_et0_q75_mm": 5.945713996887207
+    },
+    "Pakpattan_Sutlej": {
+      "future_7d_precipitation_q90_mm": 20.959999084472656,
+      "future_7d_shallow_moisture_q75": 0.23383332788944244,
+      "future_7d_deep_moisture_q25": 0.16734524071216583,
+      "future_7d_et0_q75_mm": 6.008571147918701
+    },
+    "Vehari_Downstream": {
+      "future_7d_precipitation_q90_mm": 17.0,
+      "future_7d_shallow_moisture_q75": 0.22455357015132904,
+      "future_7d_deep_moisture_q25": 0.1578630954027176,
+      "future_7d_et0_q75_mm": 6.201428413391113
+    }
+  },
+  "targets": {
+    "flood_waterlogging": {
+      "brier_score": 0.10723836921407662,
+      "expected_calibration_error": 0.21505958667373407,
+      "roc_auc": 0.9279234702292595,
+      "positive_rate": 0.08140877598152425
+    },
+    "salinity": {
+      "brier_score": 0.051430849999327365,
+      "expected_calibration_error": 0.04447087559973505,
+      "roc_auc": 0.9798462896609025,
+      "positive_rate": 0.151270207852194
+    }
+  }
+}
