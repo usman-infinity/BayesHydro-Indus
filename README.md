@@ -161,7 +161,20 @@ Training writes:
 - `models/bayeshydro_stgcn.pt` — model checkpoint
 - `models/metrics.json` — held-out proxy-target metrics and threshold definitions
 
-### 5. Launch the interactive dashboard
+### 5. Run the baseline comparison
+
+```bash
+python src/run_baselines.py
+```
+
+The script reuses the trainer's 14-day windows, proxy targets, and chronological
+train/test split. It evaluates a constant training-rate forecast, per-node
+monthly climatology, standardized shared logistic regression, a no-graph GRU,
+and the existing Bayesian STGCN. Results are saved to `models/baselines.json`
+and printed as a Markdown table. The GRU defaults to 20 epochs; use
+`--epochs`, `--batch-size`, or `--seed` to control its training run.
+
+### 6. Launch the interactive dashboard
 
 ```bash
 streamlit run app.py
@@ -201,11 +214,13 @@ BayesHydro-Indus/
 │   └── indus_punjab_hydro_meteo.csv
 ├── models/
 │   ├── bayeshydro_stgcn.pt        # Trained checkpoint, if generated
+│   ├── baselines.json             # Held-out model and baseline comparison
 │   └── metrics.json               # Held-out proxy metrics
 ├── notebooks/                     # Exploratory research notebooks
 ├── paper/                         # Manuscript or publication assets
 ├── src/
 │   ├── train.py                   # Model training pipeline
+│   ├── run_baselines.py           # Shared-split baseline evaluation
 │   ├── evaluation/                # Brier, ECE, ROC-AUC, reliability tools
 │   ├── features/                  # Spectral and PCA feature utilities
 │   └── models/                    # Directed Graph-GRU implementation

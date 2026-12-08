@@ -1,0 +1,102 @@
+{
+  "evaluation": {
+    "dataset": "data/indus_punjab_hydro_meteo.csv",
+    "split": {
+      "method": "chronological 80/20; train targets finish before test target horizon",
+      "train_samples": 1733,
+      "test_samples": 433,
+      "test_target_start": "2024-10-19"
+    },
+    "window_days": 14,
+    "forecast_horizon_days": 7,
+    "node_order": [
+      "Okara_Upstream",
+      "Sahiwal_Central",
+      "Pakpattan_Sutlej",
+      "Vehari_Downstream"
+    ],
+    "target_definition": "Weather/soil-moisture proxy labels, not observed events. Flood/waterlogging: future 7-day precipitation >= node-specific training q90 AND 7-day mean 0-7 cm moisture >= q75. Salinity: future 7-day mean 7-28 cm moisture <= node-specific training q25 AND 7-day mean ET0 >= q75.",
+    "metric_source": "src/evaluation/calibration.py",
+    "gru_training": {
+      "epochs": 20,
+      "batch_size": 64,
+      "seed": 42,
+      "hidden_size": 32,
+      "dropout": 0.25,
+      "optimizer": "AdamW(lr=0.001, weight_decay=0.0001)",
+      "loss": "BCEWithLogitsLoss with the training split positive weights"
+    }
+  },
+  "results": [
+    {
+      "baseline": "Constant forecast",
+      "target": "flood_waterlogging",
+      "brier_score": 0.07478197740775572,
+      "expected_calibration_error": 0.000768266256907249,
+      "roc_auc": 0.5
+    },
+    {
+      "baseline": "Constant forecast",
+      "target": "salinity",
+      "brier_score": 0.12879312002865922,
+      "expected_calibration_error": 0.020139214485952545,
+      "roc_auc": 0.5
+    },
+    {
+      "baseline": "Month climatology",
+      "target": "flood_waterlogging",
+      "brier_score": 0.060100733362387034,
+      "expected_calibration_error": 0.015256547117412226,
+      "roc_auc": 0.8885218716985169
+    },
+    {
+      "baseline": "Month climatology",
+      "target": "salinity",
+      "brier_score": 0.07082328999171622,
+      "expected_calibration_error": 0.06732101765983925,
+      "roc_auc": 0.9561133613750844
+    },
+    {
+      "baseline": "Logistic regression",
+      "target": "flood_waterlogging",
+      "brier_score": 0.05613142944994779,
+      "expected_calibration_error": 0.04179761842946849,
+      "roc_auc": 0.9370171755129697
+    },
+    {
+      "baseline": "Logistic regression",
+      "target": "salinity",
+      "brier_score": 0.04280568824812181,
+      "expected_calibration_error": 0.019783442342934505,
+      "roc_auc": 0.9797606065326894
+    },
+    {
+      "baseline": "GRU (no graph)",
+      "target": "flood_waterlogging",
+      "brier_score": 0.10924881703903641,
+      "expected_calibration_error": 0.22829734911071034,
+      "roc_auc": 0.9309324168304871
+    },
+    {
+      "baseline": "GRU (no graph)",
+      "target": "salinity",
+      "brier_score": 0.049112509154393066,
+      "expected_calibration_error": 0.044160057061637364,
+      "roc_auc": 0.9824739055927714
+    },
+    {
+      "baseline": "Bayesian STGCN",
+      "target": "flood_waterlogging",
+      "brier_score": 0.10723836921407662,
+      "expected_calibration_error": 0.21505958667373407,
+      "roc_auc": 0.9279234702292595
+    },
+    {
+      "baseline": "Bayesian STGCN",
+      "target": "salinity",
+      "brier_score": 0.051430849999327365,
+      "expected_calibration_error": 0.04447087559973505,
+      "roc_auc": 0.9798462896609025
+    }
+  ]
+}
