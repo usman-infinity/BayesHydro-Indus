@@ -1,9 +1,22 @@
 {
   "split": {
-    "method": "chronological 80/20; train targets finish before test target horizon",
-    "train_samples": 1733,
+    "method": "chronological 70/10/20; each target horizon is wholly contained within its split; crossing windows are excluded",
+    "train_samples": 1514,
+    "validation_samples": 213,
     "test_samples": 433,
-    "test_target_start": "2024-10-19"
+    "train_target_start": "2020-01-15",
+    "train_target_end": "2024-03-13",
+    "validation_target_start": "2024-03-14",
+    "validation_target_end": "2024-10-18",
+    "test_target_start": "2024-10-19",
+    "test_target_end": "2025-12-31"
+  },
+  "training": {
+    "best_epoch": 18,
+    "epochs_run": 20,
+    "early_stopping_patience": 5,
+    "best_validation_loss": 0.7798808217048645,
+    "pos_weight_enabled": true
   },
   "window_days": 14,
   "forecast_horizon_days": 7,
@@ -16,42 +29,60 @@
   "target_definition": "Weather/soil-moisture proxy labels, not observed events. Flood/waterlogging: future 7-day precipitation >= node-specific training q90 AND 7-day mean 0-7 cm moisture >= q75. Salinity: future 7-day mean 7-28 cm moisture <= node-specific training q25 AND 7-day mean ET0 >= q75.",
   "thresholds_by_node": {
     "Okara_Upstream": {
-      "future_7d_precipitation_q90_mm": 22.68000030517578,
-      "future_7d_shallow_moisture_q75": 0.23790477216243744,
-      "future_7d_deep_moisture_q25": 0.16777975857257843,
-      "future_7d_et0_q75_mm": 5.809999942779541
+      "future_7d_precipitation_q90_mm": 21.700000762939453,
+      "future_7d_shallow_moisture_q75": 0.23359523713588715,
+      "future_7d_deep_moisture_q25": 0.16779613494873047,
+      "future_7d_et0_q75_mm": 5.714642524719238
     },
     "Sahiwal_Central": {
-      "future_7d_precipitation_q90_mm": 21.779998779296875,
-      "future_7d_shallow_moisture_q75": 0.2365119308233261,
-      "future_7d_deep_moisture_q25": 0.1741369068622589,
-      "future_7d_et0_q75_mm": 5.945713996887207
+      "future_7d_precipitation_q90_mm": 21.100000381469727,
+      "future_7d_shallow_moisture_q75": 0.23685267567634583,
+      "future_7d_deep_moisture_q25": 0.17498216032981873,
+      "future_7d_et0_q75_mm": 5.854285717010498
     },
     "Pakpattan_Sutlej": {
-      "future_7d_precipitation_q90_mm": 20.959999084472656,
-      "future_7d_shallow_moisture_q75": 0.23383332788944244,
-      "future_7d_deep_moisture_q25": 0.16734524071216583,
-      "future_7d_et0_q75_mm": 6.008571147918701
+      "future_7d_precipitation_q90_mm": 20.299999237060547,
+      "future_7d_shallow_moisture_q75": 0.23757441341876984,
+      "future_7d_deep_moisture_q25": 0.16932737827301025,
+      "future_7d_et0_q75_mm": 5.868571758270264
     },
     "Vehari_Downstream": {
-      "future_7d_precipitation_q90_mm": 17.0,
-      "future_7d_shallow_moisture_q75": 0.22455357015132904,
-      "future_7d_deep_moisture_q25": 0.1578630954027176,
-      "future_7d_et0_q75_mm": 6.201428413391113
+      "future_7d_precipitation_q90_mm": 15.200000762939453,
+      "future_7d_shallow_moisture_q75": 0.22464731335639954,
+      "future_7d_deep_moisture_q25": 0.15799999237060547,
+      "future_7d_et0_q75_mm": 6.097499847412109
     }
   },
-  "targets": {
+  "temperatures": {
+    "flood_waterlogging": 1.8757745027542114,
+    "salinity": 1.0918235778808594
+  },
+  "uncalibrated": {
     "flood_waterlogging": {
-      "brier_score": 0.10723836921407662,
-      "expected_calibration_error": 0.21505958667373407,
-      "roc_auc": 0.9279234702292595,
-      "positive_rate": 0.08140877598152425
+      "brier_score": 0.12372202412391983,
+      "expected_calibration_error": 0.25024036762431506,
+      "roc_auc": 0.9274319191398956,
+      "positive_rate": 0.0848729792147806
     },
     "salinity": {
-      "brier_score": 0.051430849999327365,
-      "expected_calibration_error": 0.04447087559973505,
-      "roc_auc": 0.9798462896609025,
-      "positive_rate": 0.151270207852194
+      "brier_score": 0.04928140936780729,
+      "expected_calibration_error": 0.0445759315324644,
+      "roc_auc": 0.9820791500023851,
+      "positive_rate": 0.15762124711316397
+    }
+  },
+  "calibrated": {
+    "flood_waterlogging": {
+      "brier_score": 0.15690050988679854,
+      "expected_calibration_error": 0.3156991471594531,
+      "roc_auc": 0.9274319191398956,
+      "positive_rate": 0.0848729792147806
+    },
+    "salinity": {
+      "brier_score": 0.04805925097878666,
+      "expected_calibration_error": 0.04595499255817586,
+      "roc_auc": 0.9820791500023851,
+      "positive_rate": 0.15762124711316397
     }
   }
 }

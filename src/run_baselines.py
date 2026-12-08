@@ -70,6 +70,7 @@ def _train_gru(
     epochs: int,
     batch_size: int,
     seed: int,
+    use_pos_weight: bool,
 ) -> np.ndarray:
     """Fit the no-graph GRU using the STGCN trainer's optimization recipe."""
     torch.manual_seed(seed)
@@ -91,7 +92,9 @@ def _train_gru(
     pos_weight = torch.tensor(
         negatives / np.maximum(positives, 1.0), dtype=torch.float32
     )
-    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+    criterion = nn.BCEWithLogitsLoss(
+        pos_weight=pos_weight if use_pos_weight else None
+    )
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
 
     for epoch in range(epochs):
@@ -137,7 +140,7 @@ def run(epochs: int = 20, batch_size: int = 64, seed: int = 42) -> dict:
 
     dates, values = load_daily_grid()
     windows, targets, masks, _ = _sliding_windows(dates, values)
-    train_mask, test_mask = masks
+    train_mask, validation_mask, test_mask = masks
     train_windows = windows[train_mask]
     test_windows = windows[test_mask]
     train_targets = targets[train_mask]
@@ -159,6 +162,14 @@ def run(epochs: int = 20, batch_size: int = 64, seed: int = 42) -> dict:
     train_config = checkpoint["model_config"]
     if train_config["hidden_size"] != 32 or train_config["dropout"] != 0.25:
         raise ValueError("Expected the trained STGCN hidden size/dropout to match its trainer defaults")
+    if not METRICS_PATH.exists():
+        raise FileNotFoundError(
+            f"Existing STGCN metrics not found at {METRICS_PATH}; run python src/train.py first"
+        )
+    stgcn_metrics = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
+    use_pos_weight = stgcn_metrics.get("training", {}).get(
+        "pos_weight_enabled", True
+    )
 
     forecast_map = {
         "Constant forecast": constant_forecast(train_targets, test_targets),
@@ -180,6 +191,7 @@ def run(epochs: int = 20, batch_size: int = 64, seed: int = 42) -> dict:
             epochs,
             batch_size,
             seed,
+            use_pos_weight,
         ),
     }
 
@@ -190,17 +202,29 @@ def run(epochs: int = 20, batch_size: int = 64, seed: int = 42) -> dict:
         )
         result_rows.append({"baseline": baseline_name, "targets": target_metrics})
 
-    if not METRICS_PATH.exists():
-        raise FileNotFoundError(
-            f"Existing STGCN metrics not found at {METRICS_PATH}; run python src/train.py first"
+    for metric_section in ("uncalibrated", "calibrated"):
+        model_metrics = stgcn_metrics.get(
+            metric_section, stgcn_metrics.get("targets")
         )
-    stgcn_metrics = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
-    for target in TARGET_NAMES:
-        if target not in stgcn_metrics.get("targets", {}):
-            raise ValueError(f"Existing model metrics are missing target {target}")
-    result_rows.append(
-        {"baseline": "Bayesian STGCN", "targets": stgcn_metrics["targets"]}
-    )
+        if not isinstance(model_metrics, dict):
+            raise ValueError(
+                f"Existing model metrics are missing section {metric_section}"
+            )
+        for target in TARGET_NAMES:
+            if target not in model_metrics:
+                raise ValueError(
+                    f"Existing {metric_section} model metrics are missing target {target}"
+                )
+    for metric_section, baseline_name in (
+        ("uncalibrated", "Bayesian STGCN (uncalibrated)"),
+        ("calibrated", "Bayesian STGCN (temperature scaled)"),
+    ):
+        model_metrics = stgcn_metrics.get(metric_section)
+        if model_metrics is None:
+            model_metrics = stgcn_metrics.get("targets")
+        if model_metrics is None:
+            raise ValueError(f"Existing model metrics are missing {metric_section} results")
+        result_rows.append({"baseline": baseline_name, "targets": model_metrics})
 
     markdown_rows = []
     for row in result_rows:
@@ -231,10 +255,15 @@ def run(epochs: int = 20, batch_size: int = 64, seed: int = 42) -> dict:
                 "epochs": epochs,
                 "batch_size": batch_size,
                 "seed": seed,
+                "pos_weight_enabled": use_pos_weight,
                 "hidden_size": train_config["hidden_size"],
                 "dropout": train_config["dropout"],
                 "optimizer": "AdamW(lr=0.001, weight_decay=0.0001)",
-                "loss": "BCEWithLogitsLoss with the training split positive weights",
+                "loss": (
+                    "BCEWithLogitsLoss with the training split positive weights"
+                    if use_pos_weight
+                    else "Unweighted BCEWithLogitsLoss"
+                ),
             },
         },
         "results": markdown_rows,

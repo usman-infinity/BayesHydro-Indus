@@ -89,6 +89,7 @@ def logistic_regression_forecast(
     test_mask: np.ndarray,
     target_dates: pd.DatetimeIndex,
     max_iter: int = 1000,
+    random_state: int | None = None,
 ) -> np.ndarray:
     """Fit shared per-target logistic regression on standardized node samples.
 
@@ -134,7 +135,9 @@ def logistic_regression_forecast(
             raise ValueError(
                 f"Logistic regression target {target_index} must have both classes in training"
             )
-        estimator = LogisticRegression(max_iter=max_iter, solver="lbfgs")
+        estimator = LogisticRegression(
+            max_iter=max_iter, solver="lbfgs", random_state=random_state
+        )
         estimator.fit(train_features, train_labels)
         predictions[:, target_index] = estimator.predict_proba(test_features)[:, 1]
 

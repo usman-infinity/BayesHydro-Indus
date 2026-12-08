@@ -38,7 +38,6 @@ The repository supports end-to-end experimentation across four connected basin n
 
 - 🗺️ **Four-node basin representation** for upstream-to-downstream hydro-risk analysis
 - 🌦️ **Open-Meteo ingestion** for precipitation, temperature, evapotranspiration, soil moisture, and water balance
-- 📊 **Spectral feature engineering** with NDVI, NDWI, NDSI, and exact-SVD PCA
 - 🧠 **Directed spatiotemporal GRU** combining graph propagation and temporal sequence learning
 - 🎲 **Uncertainty estimation** through 50 Monte Carlo dropout passes
 - 📈 **Calibration evaluation** with Brier score, Expected Calibration Error, and ROC-AUC
@@ -48,7 +47,8 @@ The repository supports end-to-end experimentation across four connected basin n
 - 📉 **Uncertainty-aware charts** with 95% intervals, ordered basin nodes, and concise risk KPIs
 - ⬇️ **One-click exports** for scenario CSVs and model evaluation metrics
 - 🧪 **Tabbed model-quality view** with calibration scores, proxy thresholds, and data coverage
-- ⏱️ **Chronological evaluation** using the final 20% of the dataset as a temporal holdout
+- ⏱️ **Chronological 70/10/20 train/validation/test evaluation** with horizon-safe split gaps
+- 🌡️ **Validation-fitted per-target temperature scaling** and validation-loss early stopping
 - 🔬 **Transparent proxy-target definitions** rather than unverifiable binary event claims
 
 ## 🧭 Architecture
@@ -57,17 +57,15 @@ The repository supports end-to-end experimentation across four connected basin n
 flowchart LR
     A[Open-Meteo Archive API] --> B[Data Downloader]
     B --> C[Daily Node-Level Dataset]
-    C --> D[Spectral Indices + SVD-PCA]
-    C --> E[Directed Graph Convolution]
-    D --> F[Spatiotemporal Feature Window]
-    E --> G[Node-wise GRU]
-    F --> G
-    G --> H[MC Dropout<br/>50 Forward Passes]
-    H --> I[Flood / Salinity Probability]
-    H --> J[95% Uncertainty Intervals]
-    I --> K[Calibration Metrics]
-    J --> L[Streamlit Scenario Dashboard]
-    K --> L
+    C --> D[14-Day Feature Window]
+    D --> E[Directed Graph Convolution]
+    E --> F[Node-wise GRU]
+    F --> G[MC Dropout<br/>50 Forward Passes]
+    G --> H[Flood / Salinity Probability]
+    G --> I[95% Uncertainty Intervals]
+    H --> J[Calibration Metrics]
+    I --> K[Streamlit Scenario Dashboard]
+    J --> K
 ```
 
 ### Directed spatiotemporal model
@@ -98,6 +96,25 @@ The project reports the following calibration and discrimination measures on chr
 | **ECE** | Compares predicted probabilities with observed bin frequencies |
 | **ROC-AUC** | Measures binary ranking performance |
 | **Reliability diagram** | Visualizes confidence-versus-frequency behavior |
+
+The chronological held-out test-set comparison below is read from
+[`models/baselines.json`](./models/baselines.json). Brier and ECE are lower-is-better;
+ROC-AUC is higher-is-better.
+
+| Method | Target | Brier | ECE | ROC-AUC |
+|---|---|---:|---:|---:|
+| Constant forecast | Flood / waterlogging | 0.0777 | 0.0033 | 0.5000 |
+| Constant forecast | Salinity | 0.1342 | 0.0381 | 0.5000 |
+| Month climatology | Flood / waterlogging | 0.0632 | 0.0254 | 0.8528 |
+| Month climatology | Salinity | 0.0750 | 0.0594 | 0.9500 |
+| Logistic regression | Flood / waterlogging | 0.0568 | 0.0490 | 0.9377 |
+| Logistic regression | Salinity | 0.0400 | 0.0217 | 0.9830 |
+| GRU (no graph) | Flood / waterlogging | 0.1225 | 0.2519 | 0.9288 |
+| GRU (no graph) | Salinity | 0.0488 | 0.0512 | 0.9857 |
+| Bayesian STGCN (uncalibrated) | Flood / waterlogging | 0.1237 | 0.2502 | 0.9274 |
+| Bayesian STGCN (uncalibrated) | Salinity | 0.0493 | 0.0446 | 0.9821 |
+| Bayesian STGCN (temperature scaled) | Flood / waterlogging | 0.1569 | 0.3157 | 0.9274 |
+| Bayesian STGCN (temperature scaled) | Salinity | 0.0481 | 0.0460 | 0.9821 |
 
 > These metrics describe performance on proxy targets. They must not be presented as validated flood or salinity event performance.
 
@@ -159,7 +176,18 @@ python src/train.py
 Training writes:
 
 - `models/bayeshydro_stgcn.pt` — model checkpoint
-- `models/metrics.json` — held-out proxy-target metrics and threshold definitions
+- `models/metrics.json` — uncalibrated and temperature-calibrated test metrics
+
+The trainer uses the first 70% of dates for fitting, the next 10% for validation,
+and the final 20% as an untouched test set. Windows whose 7-day target horizon
+crosses a split boundary are excluded. Early stopping uses validation loss with
+patience 5. Per-target temperatures are fitted on the validation-set mean logits
+from 50 MC-dropout passes and then applied to test scores and dashboard predictions.
+By default, the loss uses training-set positive weights; compare unweighted loss with:
+
+```bash
+python src/train.py --no-pos-weight
+```
 
 ### 5. Run the baseline comparison
 
@@ -168,13 +196,41 @@ python src/run_baselines.py
 ```
 
 The script reuses the trainer's 14-day windows, proxy targets, and chronological
-train/test split. It evaluates a constant training-rate forecast, per-node
+train/test split (training samples fit each baseline; validation samples are not
+used to tune the baselines). It evaluates a constant training-rate forecast, per-node
 monthly climatology, standardized shared logistic regression, a no-graph GRU,
 and the existing Bayesian STGCN. Results are saved to `models/baselines.json`
 and printed as a Markdown table. The GRU defaults to 20 epochs; use
 `--epochs`, `--batch-size`, or `--seed` to control its training run.
 
-### 6. Launch the interactive dashboard
+### 6. Run seeded experiments
+
+```bash
+python src/run_experiments.py
+```
+
+By default, the runner uses seeds 0–9 and 1,000 resamples of contiguous
+7-day test-date blocks. It evaluates constant-rate and monthly-climatology
+forecasts, logistic regression, a no-graph GRU, and the Bayesian STGCN before
+and after validation temperature scaling. Results are saved to
+`models/experiments.json` and `results.md`; intervals resample seeds, folds,
+and date blocks. Configure the run with `--seeds`, `--epochs`, `--batch-size`,
+`--bootstrap-resamples`, and `--block-days`.
+
+For leave-one-year-out monsoon evaluation, hold out each June–October target
+horizon, exclude its calendar year and a 21-day embargo from model fitting, and
+use a chronological training/validation split within the remaining years:
+
+```bash
+python src/run_experiments.py --mode leave-one-year-out
+```
+
+ROC-AUC is undefined when a held-out fold or bootstrap sample contains only
+one class; such values are excluded from ROC-AUC aggregation and identified in
+the JSON metadata. All target labels remain weather/soil-moisture proxies, not
+observed flood or salinity events.
+
+### 7. Launch the interactive dashboard
 
 ```bash
 streamlit run app.py
@@ -208,6 +264,9 @@ These definitions make the available data trainable. They are not a substitute f
 
 ```text
 BayesHydro-Indus/
+├── .github/
+│   └── workflows/
+│       └── tests.yml              # Install requirements and run pytest
 ├── app.py                         # Streamlit scenario dashboard
 ├── data/
 │   ├── fetch_openmeteo.py         # Open-Meteo data downloader
@@ -215,16 +274,21 @@ BayesHydro-Indus/
 ├── models/
 │   ├── bayeshydro_stgcn.pt        # Trained checkpoint, if generated
 │   ├── baselines.json             # Held-out model and baseline comparison
+│   ├── experiments.json           # Seeded experiment metrics and intervals
 │   └── metrics.json               # Held-out proxy metrics
 ├── notebooks/                     # Exploratory research notebooks
 ├── paper/                         # Manuscript or publication assets
 ├── src/
 │   ├── train.py                   # Model training pipeline
 │   ├── run_baselines.py           # Shared-split baseline evaluation
+│   ├── run_experiments.py         # Seeded and leave-one-year-out experiments
 │   ├── evaluation/                # Brier, ECE, ROC-AUC, reliability tools
 │   ├── features/                  # Spectral and PCA feature utilities
 │   └── models/                    # Directed Graph-GRU implementation
+├── tests/                         # pytest and training-pipeline tests
+├── LICENSE                        # MIT
 ├── requirements.txt
+├── results.md                     # Experiment summary table
 └── README.md
 ```
 

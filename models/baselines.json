@@ -2,10 +2,16 @@
   "evaluation": {
     "dataset": "data/indus_punjab_hydro_meteo.csv",
     "split": {
-      "method": "chronological 80/20; train targets finish before test target horizon",
-      "train_samples": 1733,
+      "method": "chronological 70/10/20; each target horizon is wholly contained within its split; crossing windows are excluded",
+      "train_samples": 1514,
+      "validation_samples": 213,
       "test_samples": 433,
-      "test_target_start": "2024-10-19"
+      "train_target_start": "2020-01-15",
+      "train_target_end": "2024-03-13",
+      "validation_target_start": "2024-03-14",
+      "validation_target_end": "2024-10-18",
+      "test_target_start": "2024-10-19",
+      "test_target_end": "2025-12-31"
     },
     "window_days": 14,
     "forecast_horizon_days": 7,
@@ -21,6 +27,7 @@
       "epochs": 20,
       "batch_size": 64,
       "seed": 42,
+      "pos_weight_enabled": true,
       "hidden_size": 32,
       "dropout": 0.25,
       "optimizer": "AdamW(lr=0.001, weight_decay=0.0001)",
@@ -31,72 +38,86 @@
     {
       "baseline": "Constant forecast",
       "target": "flood_waterlogging",
-      "brier_score": 0.07478197740775572,
-      "expected_calibration_error": 0.000768266256907249,
+      "brier_score": 0.07768045310277262,
+      "expected_calibration_error": 0.003300983002774982,
       "roc_auc": 0.5
     },
     {
       "baseline": "Constant forecast",
       "target": "salinity",
-      "brier_score": 0.12879312002865922,
-      "expected_calibration_error": 0.020139214485952545,
+      "brier_score": 0.13422614383861461,
+      "expected_calibration_error": 0.03807038569491675,
       "roc_auc": 0.5
     },
     {
       "baseline": "Month climatology",
       "target": "flood_waterlogging",
-      "brier_score": 0.060100733362387034,
-      "expected_calibration_error": 0.015256547117412226,
-      "roc_auc": 0.8885218716985169
+      "brier_score": 0.06324502031172115,
+      "expected_calibration_error": 0.02535134744260452,
+      "roc_auc": 0.8527865404837014
     },
     {
       "baseline": "Month climatology",
       "target": "salinity",
-      "brier_score": 0.07082328999171622,
-      "expected_calibration_error": 0.06732101765983925,
-      "roc_auc": 0.9561133613750844
+      "brier_score": 0.07499962854538991,
+      "expected_calibration_error": 0.0593685531971533,
+      "roc_auc": 0.9499908362142768
     },
     {
       "baseline": "Logistic regression",
       "target": "flood_waterlogging",
-      "brier_score": 0.05613142944994779,
-      "expected_calibration_error": 0.04179761842946849,
-      "roc_auc": 0.9370171755129697
+      "brier_score": 0.05680355698469343,
+      "expected_calibration_error": 0.0489712830215658,
+      "roc_auc": 0.9377111096804652
     },
     {
       "baseline": "Logistic regression",
       "target": "salinity",
-      "brier_score": 0.04280568824812181,
-      "expected_calibration_error": 0.019783442342934505,
-      "roc_auc": 0.9797606065326894
+      "brier_score": 0.04004061917449081,
+      "expected_calibration_error": 0.02174666604361199,
+      "roc_auc": 0.9830306773418495
     },
     {
       "baseline": "GRU (no graph)",
       "target": "flood_waterlogging",
-      "brier_score": 0.10924881703903641,
-      "expected_calibration_error": 0.22829734911071034,
-      "roc_auc": 0.9309324168304871
+      "brier_score": 0.12250991889179223,
+      "expected_calibration_error": 0.25190313116541907,
+      "roc_auc": 0.9287710036696065
     },
     {
       "baseline": "GRU (no graph)",
       "target": "salinity",
-      "brier_score": 0.049112509154393066,
-      "expected_calibration_error": 0.044160057061637364,
-      "roc_auc": 0.9824739055927714
+      "brier_score": 0.04878140648061522,
+      "expected_calibration_error": 0.05123901861226702,
+      "roc_auc": 0.9856718561310748
     },
     {
-      "baseline": "Bayesian STGCN",
+      "baseline": "Bayesian STGCN (uncalibrated)",
       "target": "flood_waterlogging",
-      "brier_score": 0.10723836921407662,
-      "expected_calibration_error": 0.21505958667373407,
-      "roc_auc": 0.9279234702292595
+      "brier_score": 0.12372202412391983,
+      "expected_calibration_error": 0.25024036762431506,
+      "roc_auc": 0.9274319191398956
     },
     {
-      "baseline": "Bayesian STGCN",
+      "baseline": "Bayesian STGCN (uncalibrated)",
       "target": "salinity",
-      "brier_score": 0.051430849999327365,
-      "expected_calibration_error": 0.04447087559973505,
-      "roc_auc": 0.9798462896609025
+      "brier_score": 0.04928140936780729,
+      "expected_calibration_error": 0.0445759315324644,
+      "roc_auc": 0.9820791500023851
+    },
+    {
+      "baseline": "Bayesian STGCN (temperature scaled)",
+      "target": "flood_waterlogging",
+      "brier_score": 0.15690050988679854,
+      "expected_calibration_error": 0.3156991471594531,
+      "roc_auc": 0.9274319191398956
+    },
+    {
+      "baseline": "Bayesian STGCN (temperature scaled)",
+      "target": "salinity",
+      "brier_score": 0.04805925097878666,
+      "expected_calibration_error": 0.04595499255817586,
+      "roc_auc": 0.9820791500023851
     }
   ]
 }
