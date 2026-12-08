@@ -7,3 +7,6 @@ requests
 matplotlib
 streamlit==1.54.0
 pytest
+fastapi
+uvicorn
+httpx

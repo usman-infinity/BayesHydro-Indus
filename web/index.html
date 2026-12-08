@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BayesHydro-Indus</title>
+<meta name="claude:search" content="Interactive dashboard for exploring rainfall and canal-irrigation scenarios across four Punjab basin nodes (Okara, Sahiwal, Pakpattan, Vehari). It shows flood and salinity proxy risk with uncertainty bars on a river schematic, an alert level, a per-node rainfall sweep and a rainfall-by-irrigation risk surface you can click, and a model-quality tab with baselines and a monthly seasonality heatmap. Has rotatable 3D risk surface and basin pillars, flowing river, rain that follows the slider. Similar to a hydrology risk explorer or Streamlit scenario tool.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#eef3f4;--panel:#ffffff;--ink:#0a1d26;--mut:#5a6f7a;--line:#d5e0e4;--flood:#2f62d6;--sal:#b9811f;--ok:#1f8a70;--warn-bg:#fff4dc;--warn-ink:#6b4a05;--river:#9fc3cf;color-scheme:light;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#06141b;--panel:#0b212b;--ink:#e6f1f4;--mut:#8aa4af;--line:#173643;--flood:#6ea2ff;--sal:#e3b04e;--ok:#4cc3a3;--warn-bg:#2c2208;--warn-ink:#f0d48a;--river:#1d4a5a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#06141b;--panel:#0b212b;--ink:#e6f1f4;--mut:#8aa4af;--line:#173643;--flood:#6ea2ff;--sal:#e3b04e;--ok:#4cc3a3;--warn-bg:#2c2208;--warn-ink:#f0d48a;--river:#1d4a5a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque","Hanken Grotesk",system-ui,sans-serif;margin:0;letter-spacing:-.02em}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 20px 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:18px}
+header h1{font-size:1.5rem}
+header p{margin:2px 0 0;color:var(--mut);font-size:.9rem}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--flood);outline-offset:2px}
+.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px}
+.tabs button{border:0;background:none;padding:7px 16px;border-radius:999px;color:var(--mut);font-weight:500}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.theme{border:1px solid var(--line);background:var(--panel);border-radius:999px;width:40px;height:40px}
+.banner{background:var(--warn-bg);color:var(--warn-ink);border-radius:12px;padding:10px 14px;font-size:.88rem;margin-bottom:20px}
+.layout{display:grid;grid-template-columns:300px 1fr;gap:32px;align-items:start}
+@media(max-width:860px){.layout{grid-template-columns:1fr;gap:22px}}
+.rail{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.rail h2{font-size:1.05rem;margin-bottom:14px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 12px;font-size:.85rem;font-weight:500}
+.chip[aria-pressed="true"]{border-color:var(--flood);color:var(--flood)}
+.ctl{margin-bottom:18px}
+.ctl label{display:flex;justify-content:space-between;font-weight:500;font-size:.92rem;margin-bottom:6px}
+.ctl output{font-family:"Bricolage Grotesque",sans-serif;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--flood);height:28px}
+.sw{display:flex;align-items:center;gap:10px;font-size:.9rem;cursor:pointer}
+.sw input{width:18px;height:18px;accent-color:var(--flood)}
+.river h2{font-size:1.25rem;margin-bottom:2px}
+.river .sub{color:var(--mut);font-size:.9rem;margin:0 0 6px}
+#basin{width:100%;height:auto;display:block}
+.kpis{display:flex;gap:28px;flex-wrap:wrap;padding:14px 0 22px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.kpi b{display:block;font:700 1.7rem/1.1 "Bricolage Grotesque",sans-serif}
+.kpi span{color:var(--mut);font-size:.85rem}
+.sec h3{font-size:1.05rem;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%}
+.sec{margin-bottom:26px}
+.row{display:grid;grid-template-columns:92px 1fr 150px;gap:12px;align-items:center;padding:7px 0}
+@media(max-width:520px){.row{grid-template-columns:70px 1fr 112px;gap:8px}}
+.row .n{font-weight:500;font-size:.92rem}
+.track{position:relative;height:12px;border-radius:6px;background:var(--line)}
+.ci{position:absolute;top:0;height:100%;border-radius:6px;opacity:.38;transition:left .25s,width .25s}
+.med{position:absolute;top:-4px;width:6px;height:20px;border-radius:3px;margin-left:-3px;transition:left .25s}
+.ghost{position:absolute;top:-2px;width:2px;height:16px;background:var(--mut);margin-left:-1px;opacity:.8}
+.val{font-size:.84rem;color:var(--mut);text-align:right}
+.val b{color:var(--ink);font-size:.95rem}
+.d{font-weight:600}
+.note{color:var(--mut);font-size:.82rem;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mut);font-size:.82rem}
+td.best{color:var(--ok);font-weight:700}
+.scroll{overflow-x:auto}
+.facts{display:flex;gap:26px;flex-wrap:wrap;margin:6px 0 22px}
+.facts div{font-size:.88rem;color:var(--mut)}
+.facts b{display:block;color:var(--ink);font:700 1.3rem "Bricolage Grotesque",sans-serif}
+.verdict{border-left:3px solid var(--sal);padding:4px 0 4px 14px;margin:20px 0;max-width:70ch}
+.thr{position:absolute;top:-3px;height:18px;border-left:2px dashed var(--mut);opacity:.7}
+.row.sel .n{color:var(--flood);font-weight:700}
+#basin text{pointer-events:none}
+.fh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.fh h3{margin:0 auto 0 0}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--panel)}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:999px;font-size:.85rem;font-weight:500;color:var(--mut)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+#fsvg{width:100%;height:auto;display:block}
+.srow{display:grid;grid-template-columns:70px repeat(12,1fr);gap:4px;align-items:center;margin-bottom:6px;min-width:520px}
+.sc{position:relative;height:46px;border-radius:6px;overflow:hidden;background:var(--line)}
+.sc i{position:absolute;inset:0}
+.sc b{position:relative;display:block;text-align:center;font-size:.8rem;padding-top:5px}
+.sc em{position:relative;display:block;font-style:normal;text-align:center;font-size:.68rem;color:var(--mut)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style id="fx">
+:root{--bg:#e9f2ff;--panel:rgba(255,255,255,.7);--ink:#0b1b3d;--mut:#52678f;--line:rgba(40,80,160,.15);--flood:#1e6bff;--sal:#e8780a;--ok:#0fa56f;--warn-bg:rgba(255,170,40,.16);--warn-ink:#7a4a00;--river:#a9cbff;--gf:linear-gradient(90deg,#17c3ff,#6a5cff);--gs:linear-gradient(90deg,#ffb020,#ff4d6d);--a1:rgba(23,195,255,.35);--a2:rgba(106,92,255,.30);--a3:rgba(255,77,109,.22)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#050a1e;--panel:rgba(16,28,66,.55);--ink:#ecf3ff;--mut:#97aad4;--line:rgba(130,165,255,.18);--flood:#46d0ff;--sal:#ffb347;--ok:#3fe0a0;--warn-bg:rgba(255,179,71,.12);--warn-ink:#ffd596;--river:#16337a;--a1:rgba(23,195,255,.28);--a2:rgba(124,92,255,.32);--a3:rgba(255,77,109,.2)}}
+:root[data-theme="dark"]{--bg:#050a1e;--panel:rgba(16,28,66,.55);--ink:#ecf3ff;--mut:#97aad4;--line:rgba(130,165,255,.18);--flood:#46d0ff;--sal:#ffb347;--ok:#3fe0a0;--warn-bg:rgba(255,179,71,.12);--warn-ink:#ffd596;--river:#16337a;--a1:rgba(23,195,255,.28);--a2:rgba(124,92,255,.32);--a3:rgba(255,77,109,.2)}
+body::before{content:"";position:fixed;inset:-25%;z-index:-2;background:radial-gradient(40% 35% at 20% 25%,var(--a1),transparent 70%),radial-gradient(35% 40% at 80% 20%,var(--a2),transparent 70%),radial-gradient(45% 40% at 60% 85%,var(--a3),transparent 70%);animation:drift 24s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate3d(6%,4%,0) rotate(8deg) scale(1.1)}}
+#rainfx{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .6s;background:repeating-linear-gradient(104deg,transparent 0 22px,rgba(160,210,255,.5) 22px 23px,transparent 23px 41px),repeating-linear-gradient(104deg,transparent 0 37px,rgba(160,210,255,.32) 37px 38px,transparent 38px 71px);background-size:100% 300px,100% 460px;animation:rain 1.1s linear infinite;-webkit-mask-image:linear-gradient(#000,transparent 85%);mask-image:linear-gradient(#000,transparent 85%)}
+@keyframes rain{to{background-position:0 300px,0 460px}}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}}
+header,.banner,.rail,.river>*{animation:rise .8s cubic-bezier(.2,.8,.2,1) both}
+.banner{animation-delay:.08s}.rail{animation-delay:.16s}.river>:nth-child(-n+3){animation-delay:.22s}.river>:nth-child(n+4){animation-delay:.4s}
+main:not([hidden]){animation:fadeIn .5s both}
+header h1{background:linear-gradient(100deg,var(--ink) 30%,var(--flood) 50%,var(--ink) 70%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:-250% 0}}
+.rail,.tabs,.theme,.seg{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.rail{box-shadow:0 24px 60px -30px var(--flood)}
+.tabs button[aria-selected="true"],.seg button[aria-pressed="true"]{background:var(--gf);color:#04122e}
+.chip,.tabs button,.seg button,.theme{transition:transform .25s,background .25s,border-color .25s,box-shadow .25s}
+.chip:hover{transform:translateY(-2px);box-shadow:0 8px 20px -10px var(--flood)}
+.chip[aria-pressed="true"]{box-shadow:0 0 0 3px var(--a1)}
+.theme:hover{transform:rotate(25deg)}.theme:active{transform:rotate(180deg) scale(.9)}
+.row{padding-inline:8px;border-radius:10px;transition:background .25s,transform .25s}
+.row:hover{background:var(--line);transform:translateX(4px)}
+#fl .ci,#fl .med{background:var(--gf)!important}#sa .ci,#sa .med{background:var(--gs)!important}
+#fl .med{box-shadow:0 0 14px var(--flood)}#sa .med{box-shadow:0 0 14px var(--sal)}
+.kpi b{background-image:var(--gf);-webkit-background-clip:text;background-clip:text;color:transparent}.kpi:nth-child(2) b{background-image:var(--gs)}
+input[type=range]{transition:filter .3s}input[type=range]:hover{filter:drop-shadow(0 0 6px var(--flood))}
+.flow{animation:flow 3s linear infinite}@keyframes flow{to{stroke-dashoffset:-16}}
+#basin circle,#fsvg g{transform-box:fill-box;transform-origin:center}
+.pulse{animation:pulse 1.8s ease-out infinite}@keyframes pulse{from{transform:scale(1);opacity:.45}to{transform:scale(1.7);opacity:0}}
+.dot{animation:blip 2.4s ease-in-out infinite}@keyframes blip{50%{transform:scale(1.5);opacity:.6}}
+.sc i{transform-origin:bottom;animation:grow .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d,0)*45ms)}@keyframes grow{from{transform:scaleY(0)}}
+@media(prefers-reduced-motion:reduce){*,::before{animation:none!important}#rainfx{display:none}}
+#f3{position:relative;height:360px;border-radius:16px;overflow:hidden;background:radial-gradient(60% 80% at 50% 40%,var(--a2),transparent 75%);cursor:grab;touch-action:pan-y}
+#f3:active{cursor:grabbing}#c3{width:100%;height:100%;display:block}
+#fView{flex-wrap:wrap;border-radius:18px}
+</style>
+</head>
+<body>
+<div id="rainfx" aria-hidden="true"></div>
+<div class="wrap">
+<header>
+ <div><h1>BayesHydro-Indus</h1><p>Flood and salinity proxy risk for four Punjab basin nodes</p></div>
+ <div style="display:flex;gap:10px;align-items:center">
+  <div class="tabs" role="tablist">
+   <button role="tab" id="t1" aria-selected="true" data-tab="scen">Scenarios</button>
+   <button role="tab" id="t2" aria-selected="false" data-tab="qual">Model quality</button>
+  </div>
+  <button class="theme" id="theme" aria-label="Switch light or dark theme">◐</button>
+ </div>
+</header>
+<div class="banner"><b>Illustrative demo.</b> Scenario numbers here come from hand-set coefficients, like the fallback in your Streamlit app, not from the trained network. Labels are weather proxies, not observed floods or salinity.</div>
+
+<main id="scen" class="layout">
+ <aside class="rail">
+  <h2>Scenario</h2>
+  <div class="presets" id="presets">
+   <button class="chip" data-r="4" data-i="0">Observed weather</button>
+   <button class="chip" data-r="90" data-i="10">Monsoon surge</button>
+   <button class="chip" data-r="0" data-i="0">Dry spell</button>
+   <button class="chip" data-r="5" data-i="40">Canal release</button>
+  </div>
+  <div class="ctl"><label for="rain">Rainfall <output id="rainO"></output></label>
+   <input type="range" id="rain" min="0" max="150" step="1" value="4"></div>
+  <div class="ctl"><label for="irr">Canal irrigation <output id="irrO"></output></label>
+   <input type="range" id="irr" min="0" max="60" step="1" value="10"></div>
+  <div class="ctl"><label for="thr">Alert level <output id="thrO"></output></label><input type="range" id="thr" min="5" max="90" step="5" value="30"></div>
+  <label class="sw"><input type="checkbox" id="cmp"> Compare with observed weather and no irrigation</label>
+  <p class="note">Intervals are the 2.5th to 97.5th percentile of 500 simulated draws.</p>
+ </aside>
+ <section class="river">
+  <h2>Upstream to downstream</h2>
+  <p class="sub">Ring color shows flood risk. The chain order is an assumption, not a mapped river network.</p>
+  <svg id="basin" viewBox="0 0 640 150" role="img" aria-label="Four basin nodes connected from Okara to Vehari, colored by flood risk"></svg>
+  <div class="kpis">
+   <div class="kpi"><b id="k1"></b><span id="k1l">Highest flood risk</span></div>
+   <div class="kpi"><b id="k2"></b><span id="k2l">Highest salinity risk</span></div>
+   <div class="kpi"><b id="k3"></b><span>Average flood risk</span></div>
+   <div class="kpi"><b id="k4"></b><span>Nodes at or above the alert level</span></div>
+  </div>
+  <div class="sec"><h3><i class="dot" style="background:var(--flood)"></i>Flood and waterlogging</h3><div id="fl"></div></div>
+  <div class="sec"><h3><i class="dot" style="background:var(--sal)"></i>Salinity</h3><div id="sa"></div></div>
+  <p class="note" id="cnote" hidden>Grey ticks mark the observed-weather baseline.</p>
+  <div class="sec focus"><div class="fh"><h3 id="fT"></h3>
+   <div class="seg" id="fTgt"><button data-t="f" aria-pressed="true">Flood</button><button data-t="s" aria-pressed="false">Salinity</button></div>
+   <div class="seg" id="fView"><button data-v="sweep" aria-pressed="true">Rainfall sweep</button><button data-v="surf" aria-pressed="false">Risk surface</button><button data-v="3ds" aria-pressed="false">3D surface</button><button data-v="3db" aria-pressed="false">3D basin</button></div></div>
+   <svg id="fsvg" viewBox="0 0 640 250" role="img" aria-label="Risk sensitivity chart for the selected node"></svg>
+   <div id="f3" hidden><canvas id="c3" role="img" aria-label="Rotatable 3D view of risk. Drag to rotate."></canvas></div>
+   <p class="note" id="fnote"></p></div>
+ </section>
+</main>
+
+<main id="qual" hidden>
+ <h2 style="font-size:1.35rem;margin-bottom:6px">How good is the model?</h2>
+ <div class="facts">
+  <div><b>2,192</b>days, 2020 to 2025</div><div><b>4</b>basin nodes</div>
+  <div><b>433</b>test samples from 2024-10-19</div><div><b>14 to 7</b>day window to horizon</div>
+ </div>
+ <div class="scroll"><table>
+  <thead><tr><th>Method (same labels and split)</th><th>Flood Brier</th><th>Flood AUC</th><th>Salinity Brier</th><th>Salinity AUC</th></tr></thead>
+  <tbody>
+   <tr><td>Graph-GRU model (shipped metrics)</td><td>0.107</td><td>0.928</td><td>0.051</td><td class="best">0.980</td></tr>
+   <tr><td>Always predict the base rate</td><td>0.075</td><td>0.500</td><td>0.129</td><td>0.500</td></tr>
+   <tr><td>Month climatology</td><td>0.060</td><td>0.889</td><td>0.071</td><td>0.956</td></tr>
+   <tr><td>Logistic regression with season</td><td class="best">0.056</td><td class="best">0.937</td><td class="best">0.043</td><td class="best">0.980</td></tr>
+  </tbody></table></div>
+ <p class="note">Lower Brier is better, higher AUC is better. Green marks the best in each column. Baselines were computed from the shipped CSV with the same chronological split.</p>
+ <h3 style="margin:26px 0 8px">Both proxy labels follow the calendar</h3>
+ <div class="scroll"><div id="seas"></div></div>
+ <p class="note">Percent of training days labeled positive, by month, pooled over nodes. Salinity is mostly April to June and flood peaks in July and August, so the calendar alone reaches AUC 0.91 for flood and 0.96 for salinity.</p>
+ <div class="verdict"><b>Reading this table.</b> The model ranks salinity well, but a simple logistic regression matches or beats it. On flood, the model’s Brier score is worse than predicting the base rate, and its calibration error is 0.215. Recalibrating and adding observed events would be the next step.</div>
+</main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const N=["Okara","Sahiwal","Pakpattan","Vehari"],OFF=[-.15,0,.10,.22],ET=[5.81,5.95,6.01,6.20];
+const $=id=>document.getElementById(id);
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){return(m,s)=>m+s*Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r())}
+function q(a,p){a=[...a].sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.floor(p*a.length))]}
+let THR=.3,SEL=0,TG="f",VW="sweep";
+const bannerElement=document.querySelector(".banner"),demoBannerMarkup=bannerElement.innerHTML;
+let apiMode="demo",apiOffline=false,apiTimer=null,requestSerial=0;
+let lastPredictionKey=null,lastGridKey=null,livePrediction=null,liveGrid=new Map(),liveGridIrr=null;
+let desiredPredictionKey=null,desiredGridKey=null;
+const pendingPredictions=new Map(),pendingGrids=new Map();
+const valueKey=v=>Number(v).toFixed(4),scenarioKey=(rain,irr)=>valueKey(rain)+"|"+valueKey(irr);
+function demoCalcN(i,rain,irr){const g=gauss(rng(2026+i)),f=[],s=[];
+ for(let k=0;k<500;k++){const fl=g(-4.2+OFF[i],.3)+g(.05,.008)*rain+g(.012,.004)*irr;
+  const sl=g(-1.1+OFF[i],.35)+g(-.025,.006)*rain+g(.035,.007)*irr+g(.12,.025)*(ET[i]-5);
+  f.push(1/(1+Math.exp(-fl)));s.push(1/(1+Math.exp(-sl)))}
+ return{f:[q(f,.025),q(f,.5),q(f,.975)],s:[q(s,.025),q(s,.5),q(s,.975)]}}
+function fromApiNodes(nodes){return nodes.map(n=>({f:[n.flood.lo,n.flood.med,n.flood.hi],s:[n.salinity.lo,n.salinity.med,n.salinity.hi]}))}
+function calc(rain,irr){
+ const key=scenarioKey(rain,irr);
+ if(livePrediction&&livePrediction.key===key)return livePrediction.nodes;
+ if(liveGrid.has(key))return liveGrid.get(key);
+ if(apiMode==="live"&&livePrediction)return livePrediction.nodes;
+ return N.map((_,i)=>demoCalcN(i,rain,irr))}
+function calcN(i,rain,irr){
+ const key=scenarioKey(rain,irr);
+ if(livePrediction&&livePrediction.key===key)return livePrediction.nodes[i];
+ if(liveGrid.has(key))return liveGrid.get(key)[i];
+ if(apiMode==="live"&&liveGridIrr!==null){
+  const lowerRain=Math.floor(rain/12.5)*12.5,upperRain=Math.min(150,lowerRain+12.5);
+  const lower=liveGrid.get(scenarioKey(lowerRain,liveGridIrr));
+  const upper=liveGrid.get(scenarioKey(upperRain,liveGridIrr));
+  if(lower&&upper){
+   const weight=upperRain===lowerRain?0:(rain-lowerRain)/(upperRain-lowerRain);
+   const interpolate=(a,b)=>a.map((value,index)=>value+(b[index]-value)*weight);
+   return{f:interpolate(lower[i].f,upper[i].f),s:interpolate(lower[i].s,upper[i].s)}}
+ }
+ return calc(rain,irr)[i]}
+function setBannerLive(){bannerElement.innerHTML="<b>Live model.</b> Scenario adjustments (rainfall at upstream node, irrigation effect on soil moisture) are assumptions, not validated interventions. Labels are weather proxies, not observed events."}
+function setBannerDemo(){bannerElement.innerHTML=demoBannerMarkup}
+async function fetchJSON(path,options){
+ const response=await fetch(path,options);
+ if(!response.ok)throw new Error(path+" returned "+response.status);
+ return response.json()}
+function cachedPost(cache,key,path,body){
+ if(cache.has(key))return cache.get(key);
+ const promise=fetchJSON(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+  .finally(()=>cache.delete(key));
+ cache.set(key,promise);
+ return promise}
+function gridValues(irr){
+ const rains=new Set(Array.from({length:13},(_,i)=>i*12.5));
+ rains.add(4);
+ const irrigations=new Set(Array.from({length:7},(_,i)=>i*10));
+ irrigations.add(irr);
+ return{rain_values:[...rains].sort((a,b)=>a-b),irrigation_values:[...irrigations].sort((a,b)=>a-b)}}
+function scheduleApiUpdate(rain,irr){
+ if(apiOffline)return;
+ const pKey=scenarioKey(rain,irr),gKey=SEL+"|"+TG+"|"+valueKey(irr);
+ desiredPredictionKey=pKey;desiredGridKey=gKey;
+ if(apiTimer)clearTimeout(apiTimer);
+ const sequence=++requestSerial;
+ apiTimer=setTimeout(async()=>{
+  const needPrediction=lastPredictionKey!==pKey,needGrid=lastGridKey!==gKey;
+  if(!needPrediction&&!needGrid)return;
+  try{
+   const [prediction,grid]=await Promise.all([
+    needPrediction?cachedPost(pendingPredictions,pKey,"/predict",{rainfall_mm:rain,irrigation_mm:irr}):Promise.resolve(null),
+    needGrid?cachedPost(pendingGrids,gKey,"/grid",gridValues(irr)):Promise.resolve(null)
+   ]);
+   let updated=false;
+   if(prediction&&pKey===desiredPredictionKey){livePrediction={key:pKey,nodes:fromApiNodes(prediction.nodes)};lastPredictionKey=pKey;updated=true}
+   if(grid&&gKey===desiredGridKey){
+    const updatedGrid=new Map();
+    grid.scenarios.forEach(s=>updatedGrid.set(scenarioKey(s.rainfall_mm,s.irrigation_mm),fromApiNodes(s.nodes)));
+    liveGrid=updatedGrid;liveGridIrr=irr;lastGridKey=gKey;
+    if(T3)T3.key="";
+    updated=true}
+   if(updated&&sequence===requestSerial){apiMode="live";setBannerLive();render()}
+  }catch(error){
+   if(sequence!==requestSerial)return;
+   console.warn("BayesHydro API unavailable; using illustrative demo values.",error);
+   apiOffline=true;apiMode="demo";lastPredictionKey=null;lastGridKey=null;livePrediction=null;liveGrid.clear();liveGridIrr=null;
+   if(T3)T3.key="";
+   setBannerDemo();render()}
+ },120)}
+function updateQualityTable(metrics,baselineData){
+ const baselineNames=["Constant forecast","Month climatology","Logistic regression","GRU (no graph)"];
+ const methodRows=baselineNames.map(name=>{
+  const rows=baselineData.results.filter(row=>row.baseline===name);
+  const flood=rows.find(row=>row.target==="flood_waterlogging");
+  const salinity=rows.find(row=>row.target==="salinity");
+  if(!flood||!salinity)throw new Error("Missing baseline metrics for "+name);
+  return{name,flood,salinity}});
+ methodRows.push(
+  {name:"Bayesian STGCN (uncalibrated)",flood:metrics.uncalibrated.flood_waterlogging,salinity:metrics.uncalibrated.salinity},
+  {name:"Bayesian STGCN (temperature scaled)",flood:metrics.calibrated.flood_waterlogging,salinity:metrics.calibrated.salinity});
+ const values=row=>[
+  row.flood.brier_score,row.flood.expected_calibration_error,row.flood.roc_auc,
+  row.salinity.brier_score,row.salinity.expected_calibration_error,row.salinity.roc_auc
+ ];
+ const allValues=methodRows.map(values);
+ const best=Array.from({length:6},(_,column)=>{
+  const columnValues=allValues.map(row=>row[column]);
+  return column%3===2?Math.max(...columnValues):Math.min(...columnValues)});
+ const table=$("qual").querySelector("table");
+ table.querySelector("thead").innerHTML="<tr><th>Method (same labels and split)</th><th>Flood Brier</th><th>Flood ECE</th><th>Flood AUC</th><th>Salinity Brier</th><th>Salinity ECE</th><th>Salinity AUC</th></tr>";
+ table.querySelector("tbody").innerHTML=methodRows.map((row,index)=>{
+  const cells=allValues[index].map((value,column)=>`<td${value===best[column]?' class="best"':''}>${Number(value).toFixed(3)}</td>`).join("");
+  return`<tr><td>${row.name}</td>${cells}</tr>`}).join("");
+ const verdict=$("qual").querySelector(".verdict");
+ verdict.innerHTML="<b>Reading this table.</b> Scores use weather-derived proxy labels, not observed flood or salinity events. Temperature scaling changes probability calibration but does not change ROC-AUC.";
+}
+function loadQualityTable(){
+ Promise.all([fetchJSON("/metrics"),fetchJSON("/baselines")])
+  .then(([metrics,baselines])=>updateQualityTable(metrics,baselines))
+  .catch(error=>console.info("Model-quality endpoints unavailable; keeping the bundled table.",error))}
+const pc=x=>(x*100).toFixed(x<.1?1:0)+"%";
+const col=p=>`hsl(${Math.round(175-175*Math.min(1,p*1.2))} 70% 50%)`;
+function rows(el,cur,base,key,color){
+ el.innerHTML=cur.map((c,i)=>{const v=c[key],b=base&&base[i][key];
+  const dl=b?(v[1]-b[1])*100:0,dtxt=b?` <span class="d" style="color:${dl>0.05?'var(--sal)':dl<-0.05?'var(--ok)':'var(--mut)'}">${dl>=0?'+':''}${dl.toFixed(1)} pts</span>`:'';
+  return `<div class="row${i===SEL?' sel':''}" data-n="${i}" style="cursor:pointer"><span class="n">${N[i]}</span>
+  <div class="track"><div class="ci" style="background:${color};left:${v[0]*100}%;width:${Math.max(.8,(v[2]-v[0])*100)}%"></div>
+  <div class="med" style="background:${color};left:${v[1]*100}%"></div><div class="thr" style="left:${THR*100}%"></div>${b?`<div class="ghost" style="left:${b[1]*100}%"></div>`:''}</div>
+  <div class="val"><b>${pc(v[1])}</b>${dtxt}<br>${pc(v[0])} to ${pc(v[2])}</div></div>`}).join("")}
+function basin(cur){
+ const xs=[70,225,415,570],ys=[88,52,98,60];
+ let s=`<path d="M10 80 C 90 40, 150 110, 225 52 S 350 20, 415 98 S 520 100, 570 60 S 620 60 635 70" fill="none" stroke="var(--river)" stroke-width="14" stroke-linecap="round" opacity=".7"/>
+ <path d="M10 80 C 90 40, 150 110, 225 52 S 350 20, 415 98 S 520 100, 570 60 S 620 60 635 70" fill="none" class="flow" stroke="#d6f0ff" stroke-width="3" stroke-dasharray="1 15" stroke-linecap="round" style="animation-duration:${(6-4.5*$("rain").value/150).toFixed(2)}s;animation-delay:-${((performance.now()/1000)%6).toFixed(2)}s"/>`;
+ cur.forEach((c,i)=>{const p=c.f[1],r=15+Math.min(1,p*1.5)*13;
+  s+=`<circle cx="${xs[i]}" cy="${ys[i]}" r="${r+7}" fill="${col(p)}" opacity=".22" class="${p>=THR?"pulse":""}" data-n="${i}" style="cursor:pointer"/><circle cx="${xs[i]}" cy="${ys[i]}" r="${r}" fill="${col(p)}" stroke="${i===SEL?"var(--ink)":"var(--bg)"}" stroke-width="3" data-n="${i}" style="cursor:pointer"/>
+  <text x="${xs[i]}" y="${ys[i]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#06141b">${Math.round(p*100)}</text>
+  <text x="${xs[i]}" y="${ys[i]+(i%2?-r-12:r+22)}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${N[i]}</text>`});
+ $("basin").innerHTML=s}
+function render(){
+ const r=+$("rain").value,ir=+$("irr").value;
+ scheduleApiUpdate(r,ir);
+ $("rainO").textContent=r+" mm";$("irrO").textContent=ir+" mm/day";
+ THR=+$("thr").value/100;$("thrO").textContent=Math.round(THR*100)+"%";
+ const cur=calc(r,ir),base=$("cmp").checked?calc(4,0):null;
+ rows($("fl"),cur,base,"f","var(--flood)");rows($("sa"),cur,base,"s","var(--sal)");
+ $("cnote").hidden=!base;basin(cur);drawFocus(r,ir);
+ const mx=k=>cur.reduce((a,c,i)=>c[k][1]>cur[a][k][1]?i:a,0);
+ const a=mx("f"),b=mx("s");
+ $("k1").textContent=pc(cur[a].f[1]);$("k1l").textContent="Highest flood risk, "+N[a];
+ $("k2").textContent=pc(cur[b].s[1]);$("k2l").textContent="Highest salinity risk, "+N[b];
+ $("k3").textContent=pc(cur.reduce((t,c)=>t+c.f[1],0)/4);
+ $("k4").textContent=cur.filter(c=>c.f[1]>=THR||c.s[1]>=THR).length+" of 4";
+ document.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",String(+c.dataset.r===r&&+c.dataset.i===ir)));
+ smooth(r)}
+function scenarioInput(){
+ const r=+$("rain").value,ir=+$("irr").value;
+ $("rainO").textContent=r+" mm";$("irrO").textContent=ir+" mm/day";
+ scheduleApiUpdate(r,ir);
+ if(apiMode!=="live")render()}
+["rain","irr"].forEach(id=>$(id).addEventListener("input",scenarioInput));
+["cmp","thr"].forEach(id=>$(id).addEventListener("input",render));
+document.querySelectorAll(".chip").forEach(c=>c.addEventListener("click",()=>{$("rain").value=c.dataset.r;$("irr").value=c.dataset.i;scenarioInput()}));
+document.querySelectorAll("[data-tab]").forEach(t=>t.addEventListener("click",()=>{
+ const s=t.dataset.tab==="scen";$("scen").hidden=!s;$("qual").hidden=s;
+ $("t1").setAttribute("aria-selected",String(s));$("t2").setAttribute("aria-selected",String(!s))}));
+$("theme").addEventListener("click",()=>{const d=document.documentElement,
+ dark=d.dataset.theme?d.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+ d.dataset.theme=dark?"light":"dark"});
+function drawFocus(r,ir){
+ if(VW[0]==="3"){$("fsvg").style.display="none";$("f3").hidden=false;
+  document.querySelectorAll("#fTgt button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===TG)));
+  document.querySelectorAll("#fView button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===VW)));
+  $("fT").textContent=VW==="3ds"?N[SEL]+": 3D "+(TG==="f"?"flood":"salinity")+" risk surface":"3D basin: flood and salinity by node";up3(r,ir);return}
+ $("fsvg").style.display="";$("f3").hidden=true;
+ const c=TG==="f"?"var(--flood)":"var(--sal)",x0=44,x1=624,y0=12,y1=222,y=p=>y1-(y1-y0)*p;let s="";
+ $("fT").textContent=N[SEL]+": "+(TG==="f"?"flood":"salinity")+" risk sensitivity";
+ document.querySelectorAll("#fTgt button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===TG)));
+ document.querySelectorAll("#fView button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===VW)));
+ if(VW==="sweep"){
+  const X=m=>x0+(x1-x0)*m/150,pts=[];for(let m=0;m<=150;m+=5)pts.push([m,calcN(SEL,m,ir)[TG]]);
+  for(let p=0;p<=1;p+=.25)s+=`<line x1="${x0}" x2="${x1}" y1="${y(p)}" y2="${y(p)}" stroke="var(--line)"/><text x="${x0-8}" y="${y(p)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${p*100}%</text>`;
+  const up=pts.map(([m,v])=>X(m)+","+y(v[2])),lo=pts.map(([m,v])=>X(m)+","+y(v[0])).reverse();
+  s+=`<polygon points="${up.concat(lo).join(" ")}" fill="${c}" opacity=".22"/><polyline points="${pts.map(([m,v])=>X(m)+","+y(v[1])).join(" ")}" fill="none" stroke="${c}" stroke-width="3"/>`;
+  s+=`<line x1="${x0}" x2="${x1}" y1="${y(THR)}" y2="${y(THR)}" stroke="var(--mut)" stroke-dasharray="5 5"/>`;
+  const cv=calcN(SEL,r,ir)[TG][1];
+  s+=`<line x1="${X(r)}" x2="${X(r)}" y1="${y0}" y2="${y1}" stroke="var(--ink)" stroke-dasharray="2 4" opacity=".6"/><circle cx="${X(r)}" cy="${y(cv)}" r="6" fill="${c}" stroke="var(--bg)" stroke-width="3"/>`;
+  [0,50,100,150].forEach(m=>s+=`<text x="${X(m)}" y="${y1+18}" text-anchor="middle" font-size="11" fill="var(--mut)">${m} mm</text>`);
+  $("fnote").textContent="Median and 95% band as rainfall changes, with irrigation fixed at "+ir+" mm/day. The dashed horizontal line is your alert level.";
+ }else{
+  const cw=(x1-x0)/13,ch=(y1-y0)/7;
+  for(let a=0;a<7;a++){s+=`<text x="${x0-8}" y="${y1-(a+.5)*ch+4}" text-anchor="end" font-size="11" fill="var(--mut)">${a*10}</text>`;
+   for(let b=0;b<13;b++){const m=b*12.5,g=a*10,p=calcN(SEL,m,g)[TG][1];
+    s+=`<g data-m="${m}" data-g="${g}" style="cursor:pointer"><rect x="${x0+b*cw+1}" y="${y1-(a+1)*ch+1}" width="${cw-2}" height="${ch-2}" rx="4" fill="${col(p)}" opacity="${.35+.65*Math.min(1,p*1.4)}"/><text x="${x0+(b+.5)*cw}" y="${y1-(a+.5)*ch+4}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink)" pointer-events="none">${Math.round(p*100)}</text></g>`}}
+  [0,50,100,150].forEach(m=>s+=`<text x="${x0+(m/12.5+.5)*cw}" y="${y1+18}" text-anchor="middle" font-size="11" fill="var(--mut)">${m} mm</text>`);
+  s+=`<circle cx="${x0+(r/12.5+.5)*cw}" cy="${y1-(ir/10+.5)*ch}" r="13" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+  $("fnote").textContent="Risk in percent. Columns are rainfall, rows are irrigation from 0 to 60 mm/day. Click a cell to set the scenario; the ring marks the current one.";
+ }
+ $("fsvg").innerHTML=s}
+document.addEventListener("click",e=>{
+ const n=e.target.closest("[data-n]");if(n){SEL=+n.dataset.n;render();return}
+ const c=e.target.closest("[data-m]");if(c){$("rain").value=Math.round(+c.dataset.m);$("irr").value=c.dataset.g;scenarioInput();return}
+ const t=e.target.closest("#fTgt button");if(t){TG=t.dataset.t;render();return}
+ const v=e.target.closest("#fView button");if(v){VW=v.dataset.v;render()}});
+const SF=[.05,.01,.14,0,.04,.05,.34,.17,.09,.03,0,0],SS=[0,0,.08,.5,.56,.23,.03,.09,0,0,0,0],MO=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+$("seas").innerHTML=[["Flood",SF,"var(--flood)"],["Salinity",SS,"var(--sal)"]].map(([l,a,c])=>`<div class="srow"><span>${l}</span>${a.map((v,i)=>`<div class="sc" title="${MO[i]} ${Math.round(v*100)}%"><i style="background:${c};opacity:${.07+.93*v/.56};--d:${i}"></i><b>${Math.round(v*100)}</b><em>${MO[i]}</em></div>`).join("")}</div>`).join("");
+const PV={},RM=matchMedia("(prefers-reduced-motion: reduce)").matches,EZ="cubic-bezier(.2,.8,.2,1)";let FK="";
+function smooth(r){
+ $("rainfx").style.opacity=Math.min(.6,r/150*.8);
+ if(RM)return;
+ document.querySelectorAll(".ci,.med").forEach((el,i)=>{const a={l:el.style.left,w:el.style.width},p=PV["b"+i],ci=el.classList.contains("ci"),f=x=>ci?{left:x.l,width:x.w}:{left:x.l};
+  if(p&&(p.l!==a.l||p.w!==a.w))el.animate([f(p),f(a)],{duration:500,easing:EZ});PV["b"+i]=a});
+ document.querySelectorAll("#basin circle[data-n]").forEach((el,i)=>{const a={r:+el.getAttribute("r"),f:el.getAttribute("fill")},p=PV["n"+i];
+  if(p&&(p.r!==a.r||p.f!==a.f))el.animate([{transform:`scale(${p.r/a.r})`,fill:p.f},{transform:"scale(1)",fill:a.f}],{duration:500,easing:EZ});PV["n"+i]=a});
+ ["k1","k2","k3"].forEach(id=>{const el=$(id),t=el.textContent,v=parseFloat(t),p=PV[id];
+  if(!Number.isFinite(v))return;PV[id]=v;
+  if(p===undefined||!Number.isFinite(p)||p===v)return;const d=t.indexOf(".")>-1?1:0,t0=performance.now();el._t=t0;
+  (function f(n){if(el._t!==t0)return;const u=Math.min(1,(n-t0)/500),e=1-Math.pow(1-u,3);el.textContent=(p+(v-p)*e).toFixed(d)+"%";if(u<1)requestAnimationFrame(f)})(t0)});
+ const key=SEL+TG+VW;
+ if(key!==FK){FK=key;const s=$("fsvg"),pl=s.querySelector("polyline"),pg=s.querySelector("polygon");
+  if(pl){pl.style.strokeDasharray=1600;pl.animate([{strokeDashoffset:1600},{strokeDashoffset:0}],{duration:1100,easing:EZ})}
+  if(pg)pg.animate([{opacity:0},{opacity:.22}],{duration:900,delay:300,fill:"backwards"});
+  s.querySelectorAll("g[data-m]").forEach((g,i)=>g.animate([{opacity:0,transform:"scale(.6)"},{opacity:1,transform:"scale(1)"}],{duration:400,delay:i*6,easing:EZ,fill:"backwards"}))}}
+let T3=null;const hue=p=>(175-175*Math.min(1,p*1.2))/360;
+function init3(){
+ if(T3)return T3;if(typeof THREE==="undefined")return null;
+ let rd;try{rd=new THREE.WebGLRenderer({canvas:$("c3"),antialias:true,alpha:true})}catch(e){return null}
+ rd.setPixelRatio(Math.min(2,devicePixelRatio||1));
+ const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,2,.1,100);
+ sc.add(new THREE.AmbientLight(0xffffff,.7));
+ const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(4,8,5);sc.add(dl);
+ const pl=new THREE.PointLight(0x46d0ff,1.2,30);pl.position.set(-5,4,-3);sc.add(pl);
+ const g=new THREE.PlaneGeometry(8,4,48,24);g.rotateX(-Math.PI/2);
+ const P=g.attributes.position,n=P.count,u=new Float32Array(n),v=new Float32Array(n);
+ for(let k=0;k<n;k++){u[k]=(P.getX(k)+4)/8;v[k]=(P.getZ(k)+2)/4}
+ g.setAttribute("color",new THREE.BufferAttribute(new Float32Array(n*3),3));
+ const S=new THREE.Group(),mkm=new THREE.Mesh(new THREE.SphereGeometry(.15,24,16),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:1}));
+ S.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.15,side:THREE.DoubleSide})),new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:.12})),mkm);sc.add(S);
+ const B=new THREE.Group();B.visible=false;sc.add(B);
+ const NP=[[-3.6,.9],[-1.2,-.7],[1.3,.8],[3.6,-.4]];
+ const curve=new THREE.CatmullRomCurve3([[-5,.3],[-3.6,.9],[-2.4,0],[-1.2,-.7],[0,0],[1.3,.8],[2.5,.2],[3.6,-.4],[5,0]].map(p=>new THREE.Vector3(p[0],.05,p[1])));
+ B.add(new THREE.Mesh(new THREE.TubeGeometry(curve,90,.1,10),new THREE.MeshStandardMaterial({color:0x2a7bff,emissive:0x1d56d9,emissiveIntensity:.7,roughness:.3})));
+ const gh=new THREE.GridHelper(12,24,0x6f8cff,0x6f8cff);gh.material.transparent=true;gh.material.opacity=.15;B.add(gh);
+ const cg=new THREE.CylinderGeometry(.36,.36,1,36);cg.translate(0,.5,0);const cg2=new THREE.CylinderGeometry(.13,.13,1,20);cg2.translate(0,.5,0);
+ const lab=t=>{const c=document.createElement("canvas");c.width=256;c.height=64;const x=c.getContext("2d");x.font="600 34px sans-serif";x.fillStyle="#fff";x.textAlign="center";x.fillText(t,128,44);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));s.scale.set(2,.5,1);return s};
+ const pil=[],sal=[],shell=[];
+ NP.forEach((p,i)=>{
+  const m=new THREE.Mesh(cg,new THREE.MeshStandardMaterial({color:0x46d0ff,emissive:0x46d0ff,emissiveIntensity:.25,roughness:.35}));m.position.set(p[0],0,p[1]);m.userData.n=i;m.scale.y=.05;
+  const s2=new THREE.Mesh(cg2,new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xffb347,emissiveIntensity:.4}));s2.position.set(p[0]+.62,0,p[1]);s2.scale.y=.05;
+  const sh=new THREE.Mesh(cg,new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:.3}));sh.position.set(p[0],0,p[1]);sh.scale.set(1.25,.05,1.25);
+  const l=lab(N[i]);l.position.set(p[0]+.3,.02,p[1]+1);B.add(m,s2,sh,l);pil.push(m);sal.push(s2);shell.push(sh)});
+ const pts=[...Array(16)].map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),new THREE.MeshBasicMaterial({color:0xcfefff}));B.add(m);return m});
+ const T={rd,sc,cam,S,B,g,n,u,v,tg:new Float32Array(n),grid:[],key:"",mk:[0,0,0],mkm,fh:[.05,.05,.05,.05],sh:[.05,.05,.05,.05],uh:[.05,.05,.05,.05],col:[0,0,0,0],pil,sal,shell,pts,curve,yaw:.6,tilt:.55,dist:10,drag:false,ph:0,rain:4,sel:0,w:0,h:0};
+ T.bl=(a,b)=>{const x=Math.min(12,Math.max(0,a*12)),z=Math.min(6,Math.max(0,b*6)),i=Math.min(11,Math.floor(x)),j=Math.min(5,Math.floor(z)),fx=x-i,fz=z-j,G=T.grid;
+  return G[i*7+j]*(1-fx)*(1-fz)+G[(i+1)*7+j]*fx*(1-fz)+G[i*7+j+1]*(1-fx)*fz+G[(i+1)*7+j+1]*fx*fz};
+ const c=$("c3");let sx=0,sy=0,mv=0;
+ c.addEventListener("pointerdown",e=>{T.drag=true;sx=e.clientX;sy=e.clientY;mv=0;c.setPointerCapture(e.pointerId)});
+ c.addEventListener("pointermove",e=>{if(!T.drag)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=e.clientX;sy=e.clientY;mv+=Math.abs(dx)+Math.abs(dy);T.yaw-=dx*.01;T.tilt=Math.min(1.3,Math.max(.2,T.tilt+dy*.008))});
+ const up=e=>{T.drag=false;if(mv<6&&B.visible){const rc=c.getBoundingClientRect(),rr=new THREE.Raycaster();rr.setFromCamera(new THREE.Vector2((e.clientX-rc.left)/rc.width*2-1,-((e.clientY-rc.top)/rc.height)*2+1),cam);
+  const h=rr.intersectObjects(pil)[0];if(h){SEL=h.object.userData.n;render()}}};
+ c.addEventListener("pointerup",up);c.addEventListener("pointercancel",()=>{T.drag=false});
+ let last=performance.now();
+ (function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;
+  const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+  if(T.w!==w||T.h!==h){T.w=w;T.h=h;rd.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  if(!T.drag&&!RM)T.yaw+=dt*.12;
+  T.dist+=((S.visible?9.5:12.5)-T.dist)*.08;const ct=Math.cos(T.tilt);
+  cam.position.set(T.dist*ct*Math.sin(T.yaw),T.dist*Math.sin(T.tilt),T.dist*ct*Math.cos(T.yaw));cam.lookAt(0,.7,0);
+  if(S.visible){const C=g.attributes.color,kf=RM?1:.14,tc=new THREE.Color();let m2=false;
+   for(let k=0;k<n;k++){const y=P.getY(k),d=T.tg[k]-y;if(Math.abs(d)>.0005)m2=true;const ny=y+d*kf;P.setY(k,ny);tc.setHSL(hue(ny/2.4),.75,.5);C.setXYZ(k,tc.r,tc.g,tc.b)}
+   if(m2){P.needsUpdate=true;C.needsUpdate=true;g.computeVertexNormals()}
+   mkm.position.set(T.mk[0],T.mk[1],T.mk[2])}
+  else{const kf=RM?1:.12;pil.forEach((m,i)=>{m.scale.y+=(T.fh[i]-m.scale.y)*kf;sal[i].scale.y+=(T.sh[i]-sal[i].scale.y)*kf;shell[i].scale.y+=(T.uh[i]-shell[i].scale.y)*kf;
+    const hh=hue(T.col[i]);m.material.color.setHSL(hh,.75,.52);m.material.emissive.setHSL(hh,.8,.4);m.material.emissiveIntensity=T.sel===i?.9:.25});
+   T.ph=(T.ph+(RM?0:dt*(.04+T.rain/150*.22)))%1;pts.forEach((m,i)=>{m.position.copy(curve.getPointAt((T.ph+i/16)%1));m.position.y+=.1})}
+  rd.render(sc,cam)})(last);
+ return T3=T}
+function up3(r,ir){
+ const T=init3();if(!T){$("fnote").textContent="3D needs WebGL and the three.js library, and this browser did not provide them.";return}
+ T.rain=r;T.sel=SEL;
+ if(VW==="3ds"){T.S.visible=true;T.B.visible=false;const key=SEL+TG;
+  if(T.key!==key){T.key=key;for(let b=0;b<13;b++)for(let a=0;a<7;a++)T.grid[b*7+a]=calcN(SEL,b*12.5,a*10)[TG][1];for(let k=0;k<T.n;k++)T.tg[k]=T.bl(T.u[k],T.v[k])*2.4}
+  T.mk=[-4+8*r/150,T.bl(r/150,ir/60)*2.4+.12,-2+4*ir/60];
+  $("fnote").textContent="Drag to rotate. Height and color show median risk as rainfall (left to right) and irrigation (front to back) change. The white ball is your current scenario.";
+ }else{T.S.visible=false;T.B.visible=true;
+  calc(r,ir).forEach((x,i)=>{T.fh[i]=Math.max(.05,x.f[1]*2.6);T.sh[i]=Math.max(.05,x.s[1]*2.6);T.uh[i]=Math.max(.05,x.f[2]*2.6);T.col[i]=x.f[1]});
+  $("fnote").textContent="Drag to rotate, click a bar to focus that node. Tall bar is flood risk, thin gold bar is salinity, wire shell is the upper 95% flood bound. River particles move faster with more rain."}}
+render();loadQualityTable();
+</script>
+</body>
+</html>

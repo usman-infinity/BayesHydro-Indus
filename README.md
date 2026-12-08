@@ -230,7 +230,21 @@ one class; such values are excluded from ROC-AUC aggregation and identified in
 the JSON metadata. All target labels remain weather/soil-moisture proxies, not
 observed flood or salinity events.
 
-### 7. Launch the interactive dashboard
+## Run the dashboard
+
+From the repository root, install the dependencies and start the API and static
+dashboard server:
+
+```bash
+pip install -r requirements.txt
+uvicorn api.main:app --reload
+```
+
+Then open <http://127.0.0.1:8000>. The API loads the trained checkpoint and
+latest 14 days of data at startup. The static interface is served from
+`web/index.html`.
+
+### Launch the Streamlit dashboard
 
 ```bash
 streamlit run app.py
@@ -264,6 +278,9 @@ These definitions make the available data trainable. They are not a substitute f
 
 ```text
 BayesHydro-Indus/
+├── api/
+│   ├── __init__.py
+│   └── main.py                    # FastAPI trained-model endpoints
 ├── .github/
 │   └── workflows/
 │       └── tests.yml              # Install requirements and run pytest
@@ -285,7 +302,7 @@ BayesHydro-Indus/
 │   ├── evaluation/                # Brier, ECE, ROC-AUC, reliability tools
 │   ├── features/                  # Spectral and PCA feature utilities
 │   └── models/                    # Directed Graph-GRU implementation
-├── tests/                         # pytest and training-pipeline tests
+├── tests/                         # API, model, and training-pipeline tests
 ├── LICENSE                        # MIT
 ├── requirements.txt
 ├── results.md                     # Experiment summary table
